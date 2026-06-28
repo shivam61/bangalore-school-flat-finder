@@ -1,0 +1,12 @@
+data/db.sqlite
+data/cache/
+data/listings/
+data/bait_model.pkl
+__pycache__/
+*.pyc
+*.pyo
+.env
+.venv/
+venv/
+*.egg-info/
+.DS_Store
