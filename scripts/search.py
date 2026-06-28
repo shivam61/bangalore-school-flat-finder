@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """
-Search for rental listings near a school using actual road distance.
+Search for buy/rental listings near a school using actual road distance.
+Buy listings are shown first by default (preference), then rentals.
 
 Usage:
     # List all schools to find an ID
     python scripts/search.py --list-schools
 
-    # Search listings near a school
+    # Search buy listings near a school (default)
     python scripts/search.py --school-id 5 --max-km 3
-    python scripts/search.py --school-id 5 --max-km 2 --bhk 2 --max-price 25000
+    python scripts/search.py --school-id 5 --max-km 2 --bhk 2 --max-price 8000000
+
+    # Search only rentals
+    python scripts/search.py --school-id 5 --max-km 3 --type rent
+
+    # Show both buy and rent together
+    python scripts/search.py --school-id 5 --max-km 3 --type all
 
     # Search by lat/lon instead of school
     python scripts/search.py --lat 12.9347 --lon 77.6205 --max-km 3
@@ -49,6 +56,7 @@ def search_listings(
     origin_lon: float,
     origin_label: str,
     max_km: float,
+    listing_type: str = "buy",
     bhk: int = None,
     max_price: int = None,
     show_bait: bool = False,
@@ -58,6 +66,9 @@ def search_listings(
 
     query = "SELECT * FROM listings WHERE lat IS NOT NULL AND lon IS NOT NULL"
     params = []
+    if listing_type != "all":
+        query += " AND listing_type = ?"
+        params.append(listing_type)
     if bhk:
         query += " AND bhk = ?"
         params.append(bhk)
@@ -84,7 +95,9 @@ def search_listings(
         if dist is not None and dist <= max_km:
             results.append({**l, "road_km": round(dist, 2)})
 
-    results.sort(key=lambda x: x["road_km"])
+    # Sort: buy first (preference), then rent, then by road distance within each type
+    type_order = {"buy": 0, "rent": 1}
+    results.sort(key=lambda x: (type_order.get(x.get("listing_type", "rent"), 1), x["road_km"]))
 
     if not results:
         print(f"No listings within {max_km} km road distance.")
@@ -96,8 +109,10 @@ def search_listings(
     rows_out = []
     for r in results:
         bait_flag = "BAIT?" if (r.get("bait_score") or 0) >= 0.6 else "ok"
+        ltype = r.get("listing_type", "?")
         rows_out.append([
             r["id"],
+            ltype.upper(),
             r.get("locality", "-"),
             f"₹{r['price']:,}" if r.get("price") else "-",
             f"{r.get('bhk') or '?'}BHK",
@@ -108,7 +123,7 @@ def search_listings(
             (r.get("listing_url") or "")[:50],
         ])
 
-    headers = ["ID", "Locality", "Price", "BHK", "Road Dist", "Seller", "Phone", "Bait", "URL"]
+    headers = ["ID", "Type", "Locality", "Price", "BHK", "Road Dist", "Seller", "Phone", "Bait", "URL"]
     if HAS_TABULATE:
         print(tabulate(rows_out, headers=headers, tablefmt="simple"))
     else:
@@ -127,8 +142,11 @@ def main():
     parser.add_argument("--lat", type=float, help="Origin latitude")
     parser.add_argument("--lon", type=float, help="Origin longitude")
     parser.add_argument("--max-km", type=float, default=3.0, help="Max road distance in km")
+    parser.add_argument("--type", dest="listing_type", default="buy",
+                        choices=["buy", "rent", "all"],
+                        help="buy (default), rent, or all")
     parser.add_argument("--bhk", type=int, help="Filter by BHK")
-    parser.add_argument("--max-price", type=int, help="Max monthly rent in INR")
+    parser.add_argument("--max-price", type=int, help="Max price in INR (sale or rent)")
     parser.add_argument("--show-bait", action="store_true", help="Include bait-flagged listings")
     args = parser.parse_args()
 
@@ -160,6 +178,7 @@ def main():
         origin_lon=origin_lon,
         origin_label=origin_label,
         max_km=args.max_km,
+        listing_type=args.listing_type,
         bhk=args.bhk,
         max_price=args.max_price,
         show_bait=args.show_bait,

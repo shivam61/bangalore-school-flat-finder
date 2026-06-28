@@ -26,28 +26,31 @@ def init_db():
         );
 
         CREATE TABLE IF NOT EXISTS listings (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            platform    TEXT NOT NULL DEFAULT 'nobroker',
-            external_id TEXT,
-            locality    TEXT,
-            price       INTEGER,
-            bhk         INTEGER,
-            sqft        INTEGER,
-            lat         REAL,
-            lon         REAL,
-            description TEXT,
-            seller_name TEXT,
-            seller_type TEXT,
-            phone       TEXT,
-            photo_count INTEGER DEFAULT 0,
-            posted_date TEXT,
-            listing_url TEXT,
-            scraped_at  TEXT NOT NULL,
-            bait_score  REAL,
-            bait_flags  TEXT,
-            human_label TEXT,
-            UNIQUE(platform, external_id)
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            platform     TEXT NOT NULL DEFAULT 'nobroker',
+            external_id  TEXT,
+            listing_type TEXT NOT NULL DEFAULT 'buy',
+            locality     TEXT,
+            price        INTEGER,
+            bhk          INTEGER,
+            sqft         INTEGER,
+            lat          REAL,
+            lon          REAL,
+            description  TEXT,
+            seller_name  TEXT,
+            seller_type  TEXT,
+            phone        TEXT,
+            photo_count  INTEGER DEFAULT 0,
+            posted_date  TEXT,
+            listing_url  TEXT,
+            scraped_at   TEXT NOT NULL,
+            bait_score   REAL,
+            bait_flags   TEXT,
+            human_label  TEXT,
+            UNIQUE(platform, external_id, listing_type)
         );
+
+        CREATE INDEX IF NOT EXISTS idx_listings_type ON listings(listing_type);
 
         CREATE TABLE IF NOT EXISTS phone_stats (
             phone         TEXT PRIMARY KEY,

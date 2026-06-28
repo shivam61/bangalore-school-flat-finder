@@ -42,14 +42,14 @@ def upsert_listing(listing: dict) -> int:
     conn = get_connection()
     cur = conn.execute("""
         INSERT INTO listings
-            (platform, external_id, locality, price, bhk, sqft, lat, lon,
+            (platform, external_id, listing_type, locality, price, bhk, sqft, lat, lon,
              description, seller_name, seller_type, phone, photo_count,
              posted_date, listing_url, scraped_at)
         VALUES
-            (:platform, :external_id, :locality, :price, :bhk, :sqft, :lat, :lon,
+            (:platform, :external_id, :listing_type, :locality, :price, :bhk, :sqft, :lat, :lon,
              :description, :seller_name, :seller_type, :phone, :photo_count,
              :posted_date, :listing_url, :scraped_at)
-        ON CONFLICT(platform, external_id) DO UPDATE SET
+        ON CONFLICT(platform, external_id, listing_type) DO UPDATE SET
             price=excluded.price, description=excluded.description,
             photo_count=excluded.photo_count, scraped_at=excluded.scraped_at
     """, listing)

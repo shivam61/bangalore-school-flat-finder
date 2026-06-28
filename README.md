@@ -1,6 +1,6 @@
 # bangalore-school-flat-finder
 
-Find rental flats in Bangalore near good schools, with real road distance (not straight-line) and automatic detection of agent bait listings.
+Find flats to **buy or rent** in Bangalore near good schools, with real road distance (not straight-line) and automatic detection of agent bait listings. Buy listings are shown first by preference.
 
 ## What it does
 
@@ -18,15 +18,18 @@ playwright install chromium
 # 1. Fetch all Bangalore schools (cached for 30 days)
 python3 scripts/fetch_schools.py
 
-# 2. Scrape listings for your locality
-python3 scripts/scrape_listings.py --locality "Koramangala" --bhk 2 --max-price 30000
+# 2. Scrape buy listings (default) or rentals
+python3 scripts/scrape_listings.py --locality "Koramangala" --type buy --bhk 2
+python3 scripts/scrape_listings.py --locality "Koramangala" --type rent --max-price 30000
 
 # 3. Score all listings for bait
 python3 scripts/score_listings.py
 
 # 4. Search — find flats within 3km road distance of a school
-python3 scripts/search.py --list-schools          # find your school's ID
-python3 scripts/search.py --school-id 5 --max-km 3 --bhk 2
+python3 scripts/search.py --list-schools                           # find your school's ID
+python3 scripts/search.py --school-id 5 --max-km 3 --type buy     # buy listings (default)
+python3 scripts/search.py --school-id 5 --max-km 3 --type rent    # rentals only
+python3 scripts/search.py --school-id 5 --max-km 3 --type all     # both together
 ```
 
 ## How Bait Detection Works

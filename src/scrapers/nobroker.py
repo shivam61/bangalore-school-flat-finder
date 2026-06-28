@@ -1,8 +1,10 @@
 """
-NoBroker Playwright scraper for Bangalore rental listings.
+NoBroker Playwright scraper for Bangalore buy and rental listings.
 
 NoBroker is a JS-rendered React app. Phone numbers are hidden behind a
 "Contact Owner" button — we click it and extract the revealed number.
+
+Supports listing_type='buy' (default) and listing_type='rent'.
 
 Run this via: scripts/scrape_listings.py
 """
@@ -39,9 +41,16 @@ USER_AGENTS = [
 ]
 
 
-def _build_url(locality: str, bhk: Optional[int] = None, max_price: Optional[int] = None) -> str:
+def _build_url(
+    locality: str,
+    listing_type: str = "buy",
+    bhk: Optional[int] = None,
+    max_price: Optional[int] = None,
+) -> str:
     slug = LOCALITY_SLUGS.get(locality.lower(), locality.replace(" ", "-"))
-    url = f"https://www.nobroker.in/property/rental/flat/bengaluru/{slug}/"
+    # NoBroker uses 'sale' in URL for buy listings, 'rental' for rent
+    url_type = "sale" if listing_type == "buy" else "rental"
+    url = f"https://www.nobroker.in/property/{url_type}/flat/bengaluru/{slug}/"
     params = []
     if bhk:
         params.append(f"bedroom={bhk}BHK")
@@ -76,7 +85,7 @@ def _extract_bhk(text: str) -> Optional[int]:
     return int(match.group(1)) if match else None
 
 
-def _parse_listing_card(card_html: str, locality: str) -> Optional[dict]:
+def _parse_listing_card(card_html: str, locality: str, listing_type: str = "buy") -> Optional[dict]:
     soup = BeautifulSoup(card_html, "lxml")
 
     name_el = soup.select_one("[class*='title'], [class*='property-name'], h2, h3")
@@ -99,6 +108,7 @@ def _parse_listing_card(card_html: str, locality: str) -> Optional[dict]:
     return {
         "platform": "nobroker",
         "external_id": external_id,
+        "listing_type": listing_type,
         "locality": locality,
         "price": _extract_price(price_text) or _extract_price(full_text),
         "bhk": _extract_bhk(full_text),
@@ -118,17 +128,24 @@ def _parse_listing_card(card_html: str, locality: str) -> Optional[dict]:
 
 def scrape_nobroker(
     locality: str,
+    listing_type: str = "buy",
     bhk: Optional[int] = None,
     max_price: Optional[int] = None,
     max_listings: int = 50,
     headless: bool = True,
 ) -> list[dict]:
+    """
+    listing_type: 'buy' (default) or 'rent'
+    """
+    if listing_type not in ("buy", "rent"):
+        raise ValueError("listing_type must be 'buy' or 'rent'")
+
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
         raise ImportError("Install playwright: pip install playwright && playwright install chromium")
 
-    url = _build_url(locality, bhk, max_price)
+    url = _build_url(locality, listing_type, bhk, max_price)
     print(f"Scraping NoBroker: {url}")
 
     listings = []
@@ -168,7 +185,7 @@ def scrape_nobroker(
             print(f"Found {len(cards)} listing cards on page")
 
             for card in cards[:max_listings]:
-                listing = _parse_listing_card(str(card), locality)
+                listing = _parse_listing_card(str(card), locality, listing_type)
                 if listing and listing.get("price"):
                     listings.append(listing)
 
